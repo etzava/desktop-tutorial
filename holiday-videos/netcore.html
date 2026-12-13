@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><title>Netcore — Ευχές 2026</title>
+<style>html,body{margin:0;background:#000}canvas{display:block;width:100vw;height:auto}</style></head>
+<body><canvas></canvas>
+<script src="common.js"></script>
+<script>
+// ΣΗΜ.: Placeholder χρώματα/wordmark μέχρι να έρθει το επίσημο λογότυπο Netcore.
+const RED = '#D7263D', RED_D = '#A81B2E', GOLD = '#F2C14E', CREAM = '#FFF7E8';
+const R = rng(77);
+const GROUND = 935, BX = 960;
+const snow = Array.from({ length: 220 }, () => ({ x: R() * W, y: R() * H, s: 30 + R() * 70, r: 1 + R() * 3.2, a: 0.25 + R() * 0.5, ph: R() * 6.28 }));
+const bokeh = Array.from({ length: 22 }, () => ({ x: R() * W, y: R() * 700, r: 30 + R() * 90, c: R() < 0.6 ? '242,193,78' : '215,38,61', a: 0.05 + R() * 0.08, ph: R() * 6.28 }));
+const sparks = Array.from({ length: 40 }, () => ({ a: -Math.PI * (0.1 + R() * 0.8), v: 300 + R() * 600, r: 2 + R() * 4, c: R() < 0.7 ? GOLD : CREAM }));
+
+// ---------- εικονίδια (line style) ----------
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+const ICONS = [
+  function router(c) {
+    rr(c, -58, -5, 116, 42, 10); c.stroke();
+    c.beginPath(); c.moveTo(-38, -5); c.lineTo(-50, -58); c.moveTo(38, -5); c.lineTo(50, -58); c.stroke();
+    c.fillStyle = GOLD; for (const x of [-30, -14, 2, 18]) { c.beginPath(); c.arc(x, 16, 4, 0, 7); c.fill(); }
+  },
+  function accessPoint(c) {
+    c.beginPath(); c.ellipse(0, 28, 58, 16, 0, 0, 7); c.stroke();
+    c.fillStyle = GOLD; c.beginPath(); c.arc(0, 28, 4, 0, 7); c.fill();
+    c.strokeStyle = GOLD; for (const r of [18, 34, 50]) { c.beginPath(); c.arc(0, 6, r, -Math.PI * 0.78, -Math.PI * 0.22); c.stroke(); }
+  },
+  function camera(c) {
+    rr(c, -52, -38, 82, 42, 12); c.stroke();
+    rr(c, 28, -44, 22, 54, 7); c.stroke();
+    c.fillStyle = GOLD; c.beginPath(); c.arc(39, -17, 6, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(-12, 4); c.lineTo(-12, 32); c.lineTo(-42, 32); c.moveTo(-42, 14); c.lineTo(-42, 50); c.stroke();
+  },
+  function sw(c) {
+    rr(c, -64, -22, 128, 44, 8); c.stroke();
+    for (let i = 0; i < 6; i++) { c.strokeRect(-50 + i * 17, -10, 12, 11); }
+    c.fillStyle = GOLD; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(-44 + i * 17, 11, 2.5, 0, 7); c.fill(); }
+  },
+  function rj45(c) {
+    rr(c, -24, -54, 48, 58, 6); c.stroke();
+    c.strokeStyle = GOLD; c.beginPath(); for (const x of [-12, -4, 4, 12]) { c.moveTo(x, -44); c.lineTo(x, -30); } c.stroke();
+    c.strokeStyle = CREAM; c.strokeRect(-12, 4, 24, 14);
+    c.beginPath(); c.moveTo(0, 18); c.bezierCurveTo(0, 60, 52, 34, 58, 62); c.stroke();
+  },
+  function phone(c) {
+    c.beginPath(); c.moveTo(-54, 44); c.lineTo(54, 44); c.lineTo(42, -8); c.lineTo(-42, -8); c.closePath(); c.stroke();
+    rr(c, -48, -40, 96, 22, 11); c.stroke();
+    c.fillStyle = GOLD; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { c.beginPath(); c.arc(-16 + i * 16, 10 + j * 16, 3.2, 0, 7); c.fill(); }
+  },
+];
+const ARC_C = { x: 960, y: 800 }, ARC_R = 440;
+const icons = ICONS.map((fn, i) => {
+  const a = Math.PI * (1.12 + i * (0.76 / (ICONS.length - 1)));
+  return { fn, tx: ARC_C.x + Math.cos(a) * ARC_R, ty: ARC_C.y + Math.sin(a) * ARC_R, out: 6.9 + i * 0.22, back: 23.6 + (ICONS.length - 1 - i) * 0.12, ph: R() * 6.28 };
+});
+
+// ---------- κουτί ----------
+function boxState(t) {
+  let y = 0, sx = 1, sy = 1, rot = 0;
+  if (t < 1.6) { const p = ease.in(prog(t, 0.5, 1.6)); y = lerp(-GROUND - 300, 0, p); }
+  else if (t < 3.6) { const u = t - 1.6; y = -150 * Math.exp(-2.6 * u) * Math.abs(Math.sin(Math.PI * u / 0.55)); }
+  let imp = 0;
+  for (const [ti, w] of [[1.6, 1], [2.15, 0.45], [2.7, 0.2], [25.35, 0.5]]) imp += w * Math.exp(-Math.pow((t - ti) / 0.07, 2));
+  sy -= 0.16 * imp; sx += 0.13 * imp;
+  for (const [a, b] of [[3.7, 4.3], [5.0, 5.6]]) {
+    if (t > a && t < b) { const p = prog(t, a, b); rot += 0.09 * Math.sin(p * Math.PI * 8) * Math.sin(p * Math.PI); }
+  }
+  if (t > 5.0 && t < 5.6) y -= 40 * Math.sin(prog(t, 5.0, 5.6) * Math.PI);
+  // αναμονή πριν το άνοιγμα
+  if (t > 6.0 && t < 6.45) { const p = prog(t, 6.0, 6.45); sy -= 0.1 * p; sx += 0.07 * p; }
+  return { y, sx, sy, rot };
+}
+function lidState(t) {
+  if (t < 6.45) return { dx: 0, dy: 0, rot: 0 };
+  if (t < 24.6) { const p = prog(t, 6.45, 8.0); return { dx: p * 380, dy: -(ease.out(p) * 1300), rot: p * 1.6 }; }
+  const p = ease.in(prog(t, 24.6, 25.35));
+  return { dx: lerp(-260, 0, p), dy: lerp(-900, 0, p), rot: lerp(-1.2, 0, p) };
+}
+function drawBox(ctx, t) {
+  const b = boxState(t), l = lidState(t);
+  ctx.save();
+  ctx.translate(BX, GROUND + b.y); ctx.rotate(b.rot); ctx.scale(b.sx * 1.2, b.sy * 1.2);
+  // σκιά
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 4, 170, 16, 0, 0, 7); ctx.fill();
+  // σώμα
+  const g = ctx.createLinearGradient(-150, 0, 150, 0); g.addColorStop(0, RED_D); g.addColorStop(0.5, RED); g.addColorStop(1, RED_D);
+  ctx.fillStyle = g; rr(ctx, -150, -210, 300, 210, 10); ctx.fill();
+  ctx.fillStyle = GOLD; ctx.fillRect(-22, -210, 44, 210);
+  // ετικέτα
+  ctx.save(); ctx.translate(-92, -96); ctx.rotate(-0.08);
+  ctx.fillStyle = CREAM; rr(ctx, -50, -26, 100, 52, 6); ctx.fill();
+  ctx.fillStyle = RED_D; ctx.font = '800 20px Manrope'; ctx.textAlign = 'center'; ctx.fillText('Για εσάς', 0, 7);
+  ctx.restore();
+  // καπάκι
+  ctx.save(); ctx.translate(l.dx, -205 + l.dy); ctx.rotate(l.rot);
+  ctx.fillStyle = RED; rr(ctx, -166, -46, 332, 50, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-166, -4, 332, 8);
+  ctx.fillStyle = GOLD; ctx.fillRect(-22, -46, 44, 50);
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 16; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 36, -66, 38, 20, s * -0.45, 0, 7); ctx.stroke(); }
+  ctx.fillStyle = '#E0A92F'; ctx.beginPath(); ctx.arc(0, -52, 15, 0, 7); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawIcon(ctx, ic, t) {
+  const pOut = prog(t, ic.out, ic.out + 1.1), pBack = prog(t, ic.back, ic.back + 0.75);
+  if (pOut <= 0 || pBack >= 1) return;
+  const sx = BX, sy = GROUND - 252;
+  let x, y, sc;
+  const bez = (p, ax, ay, bx, by) => { const cx = (ax + bx) / 2, cy = Math.min(ay, by) - 260; return { x: (1 - p) ** 2 * ax + 2 * (1 - p) * p * cx + p * p * bx, y: (1 - p) ** 2 * ay + 2 * (1 - p) * p * cy + p * p * by }; };
+  if (pBack > 0) { const p = ease.in(pBack); ({ x, y } = bez(p, ic.tx, ic.ty, sx, sy)); sc = lerp(1, 0.25, p); }
+  else { const p = ease.out(pOut); ({ x, y } = bez(p, sx, sy, ic.tx, ic.ty)); sc = lerp(0.25, 1, ease.back(pOut)); }
+  const settled = prog(t, ic.out + 1.1, ic.out + 1.6);
+  y += Math.sin(t * 1.7 + ic.ph) * 9 * settled;
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc * 1.12, sc * 1.12); ctx.rotate(Math.sin(t * 1.3 + ic.ph) * 0.05 * settled);
+  ctx.fillStyle = 'rgba(255,247,232,0.08)'; ctx.beginPath(); ctx.arc(0, 0, 84, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 84, 0, 7); ctx.stroke();
+  ctx.strokeStyle = CREAM; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ic.fn(ctx);
+  ctx.restore();
+}
+
+function draw(ctx, t) {
+  const bg = ctx.createRadialGradient(960, 420, 60, 960, 540, 1300);
+  bg.addColorStop(0, '#1b5c45'); bg.addColorStop(0.55, '#0d3326'); bg.addColorStop(1, '#061a12');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const b of bokeh) {
+    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+    const a = b.a * (0.7 + 0.3 * Math.sin(t * 0.8 + b.ph));
+    g.addColorStop(0, `rgba(${b.c},${a})`); g.addColorStop(1, `rgba(${b.c},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x + Math.sin(t * 0.2 + b.ph) * 30, b.y, b.r, 0, 7); ctx.fill();
+  }
+  // χιονισμένο έδαφος
+  ctx.fillStyle = '#E6EFEA'; ctx.beginPath(); ctx.ellipse(960, 1230, 1450, 330, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#F7FBF9'; ctx.beginPath(); ctx.ellipse(700, 1250, 900, 330, 0, 0, 7); ctx.fill();
+
+  // κουτί / τελική κάρτα
+  const endP = ease.inOut(prog(t, 25.9, 26.7));
+  ctx.save();
+  if (endP > 0) { ctx.globalAlpha = 1 - endP; ctx.translate(960, GROUND); ctx.scale(1 - 0.3 * endP, 1 - 0.3 * endP); ctx.translate(-960, -GROUND); }
+  drawBox(ctx, t);
+  ctx.restore();
+
+  // σπίθες στο άνοιγμα
+  const sp = prog(t, 6.45, 7.9);
+  if (sp > 0 && sp < 1) {
+    for (const s of sparks) {
+      const d = s.v * ease.out(sp);
+      ctx.globalAlpha = 1 - sp; ctx.fillStyle = s.c;
+      ctx.beginPath(); ctx.arc(BX + Math.cos(s.a) * d, GROUND - 258 + Math.sin(s.a) * d + 200 * sp * sp, s.r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  for (const ic of icons) drawIcon(ctx, ic, t);
+
+  // κείμενα
+  textAnim(ctx, 'Ευχαριστούμε που ήσασταν', 960, 165, t, [15.0, 19.3], { size: 62, weight: 700, color: CREAM, align: 'center', shadow: 'rgba(0,0,0,0.35)' });
+  textAnim(ctx, 'μαζί μας τη χρονιά που πέρασε!', 960, 248, t, [15.4, 19.3], { size: 62, weight: 700, color: CREAM, align: 'center', shadow: 'rgba(0,0,0,0.35)' });
+  textAnim(ctx, 'Καλές Γιορτές', 960, 180, t, [19.8, 23.5], { size: 100, weight: 800, color: GOLD, align: 'center', shadow: 'rgba(0,0,0,0.35)' });
+  textAnim(ctx, '& Χρόνια Πολλά!', 960, 268, t, [20.3, 23.5], { size: 70, weight: 800, color: CREAM, align: 'center', shadow: 'rgba(0,0,0,0.35)' });
+
+  // τελική κάρτα (placeholder wordmark)
+  if (t > 26.2) {
+    const p = ease.out(prog(t, 26.2, 27.2));
+    ctx.save(); ctx.globalAlpha = p; ctx.translate(960, 470); ctx.scale(lerp(0.92, 1, p), lerp(0.92, 1, p));
+    ctx.font = '800 170px Manrope'; ctx.textAlign = 'center'; ctx.fillStyle = CREAM;
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 30;
+    ctx.fillText('netcore', 0, 0);
+    ctx.restore();
+    ctx.globalAlpha = ease.out(prog(t, 26.8, 27.4)); ctx.fillStyle = GOLD; ctx.fillRect(960 - 40, 530, 80, 5); ctx.globalAlpha = 1;
+    textAnim(ctx, 'netcore.gr', 960, 615, t, [27.0, null], { size: 48, weight: 700, color: GOLD, align: 'center' });
+    textAnim(ctx, 'Χρόνια Πολλά από όλη την ομάδα!', 960, 680, t, [27.4, null], { size: 30, weight: 500, color: CREAM, align: 'center' });
+  }
+
+  // χιόνι μπροστά
+  for (const s of snow) {
+    const y = (s.y + t * s.s) % (H + 20) - 10, x = s.x + Math.sin(t * 0.7 + s.ph) * 26;
+    ctx.globalAlpha = s.a; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, s.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const f = Math.max(1 - prog(t, 0, 0.7), prog(t, 29.5, 30));
+  if (f > 0) { ctx.globalAlpha = f; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+}
+setup(draw);
+</script></body></html>

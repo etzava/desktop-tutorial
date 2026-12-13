@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><title>AIC — Ευχές 2026</title>
+<style>html,body{margin:0;background:#000}canvas{display:block;width:100vw;height:auto}</style></head>
+<body><canvas></canvas>
+<script src="common.js"></script>
+<script>
+const NAVY = '#1F4E79', ORANGE = '#FF9900', INK = '#0F1B2D';
+let logo;
+
+// ---------- Γεωμετρία δέντρου-δικτύου ----------
+const R = rng(2026);
+const CX = 960, TOP = 230, BASE = 800, ROWS = 9, HALF = 330;
+const STAR = { x: CX, y: 150 };
+const rows = [], nodes = [];
+for (let r = 0; r < ROWS; r++) {
+  const f = (r + 1) / ROWS, y = lerp(TOP, BASE, r / (ROWS - 1)), hw = HALF * f, k = r + 2, row = [];
+  for (let i = 0; i < k; i++) {
+    const n = { x: CX - hw + (2 * hw) * (i / (k - 1)) + (R() - .5) * 18, y: y + (R() - .5) * 14 };
+    row.push(nodes.length); nodes.push(n);
+  }
+  rows.push(row);
+}
+const trunkTop = nodes.length; nodes.push({ x: CX, y: 870 });
+const trunkBot = nodes.length; nodes.push({ x: CX, y: 935 });
+nodes.forEach((n, i) => {
+  n.sx = 120 + R() * 1680; n.sy = 90 + R() * 900;           // αρχική διάσπαρτη θέση
+  n.appear = 0.5 + R() * 4.2;                               // πότε ανάβει
+  n.move = 4.8 + R() * 1.6;                                  // πότε ξεκινά για το δέντρο
+  n.orange = R() < 0.22 && i < trunkTop;                     // «στολίδια»
+  n.ph = R() * 6.28; n.r = 4 + R() * 2.5;
+});
+const edges = [];
+const addE = (a, b, w = 1) => edges.push({ a, b, w });
+for (let r = 0; r < ROWS; r++) for (let i = 0; i < rows[r].length; i++) {
+  if (i + 1 < rows[r].length) addE(rows[r][i], rows[r][i + 1], 0.55);
+  if (r + 1 < ROWS) { addE(rows[r][i], rows[r + 1][i]); addE(rows[r][i], rows[r + 1][i + 1]); }
+}
+const last = rows[ROWS - 1], mid = last.length / 2;
+addE(last[mid - 1], trunkTop); addE(last[mid], trunkTop); addE(trunkTop, trunkBot);
+// σειρά σχεδίασης: από κάτω προς τα πάνω
+edges.forEach(e => { e.my = (nodes[e.a].y + nodes[e.b].y) / 2; e.rp = R(); e.packet = R() < 0.35; });
+edges.sort((p, q) => q.my - p.my);
+edges.forEach((e, i) => { e.start = 7.6 + (i / edges.length) * 4.4 + e.rp * 0.4; });
+
+const snow = Array.from({ length: 140 }, () => ({ x: R() * W, y: R() * H, s: 18 + R() * 40, r: 0.8 + R() * 2.2, a: 0.12 + R() * 0.3, ph: R() * 6.28 }));
+
+function nodePos(n, t) {
+  const p = ease.inOut(prog(t, n.move, n.move + 2.6));
+  const dx = Math.sin(t * 0.6 + n.ph) * 14 * (1 - p), dy = Math.cos(t * 0.5 + n.ph) * 10 * (1 - p);
+  return { x: lerp(n.sx, n.x, p) + dx, y: lerp(n.sy, n.y, p) + dy };
+}
+function glowDot(ctx, x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5);
+  g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = a * 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 5, 0, 7); ctx.fill();
+  ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r * 0.7, 0, 7); ctx.fill();
+  ctx.fillStyle = col; ctx.globalAlpha = a * 0.9; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function starPath(ctx, x, y, ro, ri) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? ri : ro;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+}
+
+function draw(ctx, t) {
+  // φόντο
+  const bg = ctx.createRadialGradient(960, 480, 80, 960, 540, 1250);
+  bg.addColorStop(0, '#1d4670'); bg.addColorStop(0.55, '#10294a'); bg.addColorStop(1, '#081423');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const s of snow) {
+    const y = (s.y + t * s.s) % (H + 20) - 10, x = s.x + Math.sin(t * 0.5 + s.ph) * 22;
+    ctx.globalAlpha = s.a; ctx.fillStyle = '#dbe8f5'; ctx.beginPath(); ctx.arc(x, y, s.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // μετατόπιση δέντρου αριστερά για το κείμενο
+  const sh = ease.inOut(prog(t, 14.0, 15.6));
+  const S = lerp(1, 0.86, sh), DX = lerp(0, -380, sh), DY = lerp(0, 10, sh);
+  const T = (x, y) => ({ x: 960 + (x - 960) * S + DX, y: 540 + (y - 540) * S + DY });
+
+  const P = nodes.map(n => { const p = nodePos(n, t); return T(p.x, p.y); });
+
+  // ακμές
+  ctx.lineCap = 'round';
+  for (const e of edges) {
+    const p = ease.out(prog(t, e.start, e.start + 0.7));
+    if (p <= 0) continue;
+    const a = P[e.a], b = P[e.b];
+    ctx.strokeStyle = `rgba(150,195,240,${0.42 * e.w})`; ctx.lineWidth = 1.6 * S;
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(lerp(b.x, a.x, p), lerp(b.y, a.y, p)); ctx.stroke();
+    if (e.packet && p >= 1) {
+      const q = ((t - e.start) * 0.45 + e.rp) % 1;
+      const x = lerp(b.x, a.x, q), y = lerp(b.y, a.y, q);
+      ctx.globalAlpha = 0.85 * Math.sin(q * Math.PI);
+      ctx.fillStyle = e.rp > 0.6 ? ORANGE : '#ffffff';
+      ctx.beginPath(); ctx.arc(x, y, 2.6 * S, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+  // κόμβοι
+  nodes.forEach((n, i) => {
+    const a = ease.out(prog(t, n.appear, n.appear + 0.5));
+    if (a <= 0) return;
+    const tw = 0.75 + 0.25 * Math.sin(t * 2.2 + n.ph);
+    glowDot(ctx, P[i].x, P[i].y, n.r * S * (n.orange ? 1.15 : 1), n.orange ? ORANGE : '#9fd0ff', a * tw);
+  });
+
+  // αστέρι + «κύματα» όπως τα τόξα του λογότυπου
+  const st = prog(t, 12.4, 13.4);
+  if (st > 0) {
+    const s = T(STAR.x, STAR.y), k = ease.back(st);
+    const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 140 * S);
+    g.addColorStop(0, 'rgba(255,170,40,0.55)'); g.addColorStop(1, 'rgba(255,153,0,0)');
+    ctx.fillStyle = g; ctx.globalAlpha = st; ctx.beginPath(); ctx.arc(s.x, s.y, 140 * S, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+    for (let w = 0; w < 3; w++) {
+      const ph = ((t - 12.8) / 2.0 + w / 3) % 1;
+      if (t < 12.8 + w * 0.66) continue;
+      const rr = (40 + ph * 110) * S;
+      ctx.strokeStyle = ORANGE; ctx.lineWidth = 4 * S; ctx.globalAlpha = (1 - ph) * 0.8;
+      for (const side of [0, Math.PI]) { ctx.beginPath(); ctx.arc(s.x, s.y, rr, side - 0.75, side + 0.75); ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+    ctx.save(); ctx.shadowColor = ORANGE; ctx.shadowBlur = 30;
+    starPath(ctx, s.x, s.y, 30 * k * S, 13 * k * S); ctx.fillStyle = ORANGE; ctx.fill(); ctx.restore();
+    starPath(ctx, s.x, s.y, 14 * k * S, 6 * k * S); ctx.fillStyle = '#FFE3B0'; ctx.fill();
+    // σύνδεση αστεριού με την κορυφή
+    for (const id of rows[0]) {
+      const pp = ease.out(prog(t, 12.2, 12.9));
+      ctx.strokeStyle = 'rgba(255,180,80,0.6)'; ctx.lineWidth = 1.6 * S;
+      ctx.beginPath(); ctx.moveTo(P[id].x, P[id].y); ctx.lineTo(lerp(P[id].x, s.x, pp), lerp(P[id].y, s.y, pp)); ctx.stroke();
+    }
+  }
+
+  // κείμενα
+  const X = 1010, MW = 840;
+  textAnim(ctx, 'Η τεχνολογία', X, 400, t, [15.3, 21.4], { size: 62, weight: 700, maxW: MW });
+  textAnim(ctx, 'συνδέει συστήματα.', X, 474, t, [15.6, 21.4], { size: 62, weight: 700, maxW: MW });
+  ctx.globalAlpha = ease.out(prog(t, 16.6, 17.2)) * (1 - prog(t, 21.4, 21.9));
+  ctx.fillStyle = ORANGE; ctx.fillRect(X, 530, 90 * ease.out(prog(t, 16.6, 17.4)), 5); ctx.globalAlpha = 1;
+  textAnim(ctx, 'Εμείς συνδέουμε', X, 630, t, [17.3, 21.5], { size: 74, weight: 800, color: ORANGE, maxW: MW });
+  textAnim(ctx, 'ανθρώπους.', X, 714, t, [17.7, 21.5], { size: 74, weight: 800, color: ORANGE, maxW: MW });
+
+  textAnim(ctx, 'Σας ευχαριστούμε για την εμπιστοσύνη.', X, 400, t, [22.2, 26.4], { size: 36, weight: 500, color: '#cfe0f2', maxW: MW });
+  textAnim(ctx, 'Καλά Χριστούγεννα', X, 520, t, [23.1, 26.5], { size: 78, weight: 800, maxW: MW });
+  textAnim(ctx, '& Ευτυχισμένο 2027', X, 612, t, [23.6, 26.5], { size: 78, weight: 800, color: ORANGE, maxW: MW });
+
+  // λευκό κλείσιμο με λογότυπο
+  const wp = ease.inOut(prog(t, 26.7, 27.7));
+  if (wp > 0) {
+    const s = T(STAR.x, STAR.y);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(s.x, s.y, wp * 2400, 0, 7); ctx.fill();
+    const lp = ease.out(prog(t, 27.3, 28.3));
+    const lw = 560 * lerp(0.94, 1, lp), lh = lw * logo.height / logo.width;
+    ctx.globalAlpha = lp; ctx.drawImage(logo, 960 - lw / 2, 440 - lh / 2, lw, lh); ctx.globalAlpha = 1;
+    ctx.globalAlpha = ease.out(prog(t, 28.0, 28.6));
+    ctx.fillStyle = ORANGE; ctx.fillRect(960 - 30, 660, 60, 4); ctx.globalAlpha = 1;
+    textAnim(ctx, 'aic.gr', 960, 735, t, [28.1, null], { size: 44, weight: 700, color: NAVY, align: 'center' });
+    textAnim(ctx, 'Από το 1999 στην τεχνολογία', 960, 790, t, [28.4, null], { size: 26, weight: 500, color: '#51657A', align: 'center' });
+  }
+
+  // fade in / fade out
+  const f = Math.max(1 - prog(t, 0, 0.8), prog(t, 29.6, 30));
+  if (f > 0) { ctx.globalAlpha = f; ctx.fillStyle = t < 5 ? '#000' : '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+}
+setup(draw, async () => { logo = await loadImage('assets/aic-logo-transparent.png'); });
+</script></body></html>
