@@ -1,4 +1,4 @@
-// Χρήση: node render.js <html> <out.mp4> [--dur 30] [--fps 30] [--stills 3,8,12]
+// Χρήση: node render.js <html> <out.mp4> [--dur 30] [--fps 30] [--audio x.wav] [--stills 3,8,12]
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
@@ -6,7 +6,7 @@ const fs = require('fs');
 
 (async () => {
   const [html, out, ...rest] = process.argv.slice(2);
-  const opt = { dur: 30, fps: 30, stills: null };
+  const opt = { dur: 30, fps: 30, stills: null, audio: null };
   for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace('--', '')] = rest[i + 1];
   const dur = +opt.dur, fps = +opt.fps;
 
@@ -40,6 +40,7 @@ const fs = require('fs');
   }
 
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
+    ...(opt.audio ? ['-i', opt.audio, '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '192k', '-shortest'] : []),
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const n = Math.round(dur * fps);
   for (let i = 0; i < n; i++) {
